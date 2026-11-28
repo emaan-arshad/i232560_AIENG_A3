@@ -1,0 +1,14 @@
+# Opening Hours
+
+## Regular Hours
+Monday to Friday 7:30 AM to 6:00 PM. Saturday 8:00 AM to 7:00 PM. Sunday 9:00 AM to 4:00 PM.
+Sunday 9:00 AM to 4:00 PM is the shortest day.
+
+## Kitchen Hours
+Breakfast is served from opening until 11:30 AM. Lunch runs from 11:30 AM until 30 minutes before closing. Drinks and pastries are available all day.
+
+## Holidays
+We are closed on Christmas Day and New Year's Day. On Christmas Eve we open 9:00 AM to 2:00 PM.
+
+## Patio Hours
+The outdoor patio is open when weather permits, from 8:00 AM until one hour before closing. The patio closes during heavy rain or strong wind.

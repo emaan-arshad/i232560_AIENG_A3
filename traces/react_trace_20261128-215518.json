@@ -1,0 +1,36 @@
+{
+  "question": "I'm planning to visit the cafe with my cat. Can I sit outside, what food options are available, and are there any allergy considerations I should know about?",
+  "final_answer": "I could not finish within 2 steps, so I am stopping rather than guessing. Sources retrieved so far: allergies.txt, menu.txt, staff_policies.txt. Please ask the cafe directly or rephrase.",
+  "transport": "raw",
+  "llm": "mock",
+  "steps": [
+    {
+      "step": 1,
+      "llm_raw": "{\"thought\": \"[mock] step 1: gather evidence\", \"action\": {\"tool\": \"search_cafe_docs\", \"arguments\": {\"query\": \"outdoor patio seating with pets\", \"top_k\": 3}}}",
+      "thought": "[mock] step 1: gather evidence",
+      "action": {
+        "tool": "search_cafe_docs",
+        "arguments": {
+          "query": "outdoor patio seating with pets",
+          "top_k": 3
+        }
+      },
+      "observation": "{\n  \"query\": \"outdoor patio seating with pets\",\n  \"topic_filter\": null,\n  \"top_k\": 3,\n  \"results\": [\n    {\n      \"source\": \"allergies.txt\",\n      \"section\": \"Animals and Allergies\",\n      \"score\": 0.6918,\n      \"text\": \"Allergy Information - Animals and Allergies\\nDogs are allowed on the outdoor patio only. The indoor dining area is animal-free, with the exception of service animals. Guests with pet-dander allergies are advised to sit indoors. Animals on the patio may shed fur near patio tables.\"\n    },\n    {\n      \"source\": \"staff_policies.txt\",\n      \"section\": \"Animals on the Patio\",\n      \"score\": 0.6483,\n      \"text\": \"Staff Policies - Animals on the Patio\\nStaff confirm that dogs are leashed and well-behaved. Dogs must stay on the floor, not on chairs or tables. Staff do not feed or handle guests' animals. If an animal disturbs other guests, staff may ask the owner to leave the patio.\"\n    },\n    {\n      \"source\": \"staff_policies.txt\",\n      \"section\": \"Weather Procedure\",\n      \"score\": 0.5896,\n      \"text\": \"Staff Policies - Weather Procedure\\nDuring heavy rain or strong wind the patio is cleared and guests are invited indoors. Guests with dogs are offered takeaway because dogs are not allowed inside.\"\n    }\n  ]\n}",
+      "tool_error": false
+    },
+    {
+      "step": 2,
+      "llm_raw": "{\"thought\": \"[mock] step 2: gather evidence\", \"action\": {\"tool\": \"search_cafe_docs\", \"arguments\": {\"query\": \"food menu options vegan vegetarian gluten-free\", \"top_k\": 3}}}",
+      "thought": "[mock] step 2: gather evidence",
+      "action": {
+        "tool": "search_cafe_docs",
+        "arguments": {
+          "query": "food menu options vegan vegetarian gluten-free",
+          "top_k": 3
+        }
+      },
+      "observation": "{\n  \"query\": \"food menu options vegan vegetarian gluten-free\",\n  \"topic_filter\": null,\n  \"top_k\": 3,\n  \"results\": [\n    {\n      \"source\": \"menu.txt\",\n      \"section\": \"Dietary Options\",\n      \"score\": 0.7679,\n      \"text\": \"Menu - Dietary Options\\nVegan: Overnight Oats, Avocado Toast, Tomato Basil Soup, House Garden Salad and Vegan Oat Cookie.\\nVegetarian: all vegan items plus Halloumi and Veggie Wrap, Mushroom Quiche, Granola Yogurt Bowl and most pastries.\\nGluten-free: Tomato Basil Soup, House Garden Salad and Flourless Chocolate Cake. Gluten-free bread is not available.\\nPlant milks available: oat, soy and almond.\"\n    },\n    {\n      \"source\": \"menu.txt\",\n      \"section\": \"Pastries and Sweets\",\n      \"score\": 0.4737,\n      \"text\": \"Menu - Pastries and Sweets\\nButter Croissant, Almond Croissant, Blueberry Muffin, Lemon Drizzle Cake, Flourless Chocolate Cake and Vegan Oat Cookie.\"\n    },\n    {\n      \"source\": \"allergies.txt\",\n      \"section\": \"Milk Alternatives\",\n      \"score\": 0.4385,\n      \"text\": \"Allergy Information - Milk Alternatives\\nOat milk may contain traces of gluten. Soy milk contains soy. Almond milk contains tree nuts.\"\n    }\n  ]\n}",
+      "tool_error": false
+    }
+  ]
+}

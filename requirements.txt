@@ -1,0 +1,5 @@
+chromadb>=0.5          # Part A: vector DB + default embedding model (downloads all-MiniLM-L6-v2 on first run)
+mcp>=1.2               # Part B/D: official MCP Python SDK (FastMCP server + client)
+anthropic>=0.40        # Part C/D: pick ONE LLM provider (or use openai; or --llm mock for plumbing tests)
+# openai>=1.40
+scikit-learn>=1.3      # only for the TF-IDF fallback backend

@@ -1,0 +1,106 @@
+{
+  "question": "I'm planning to visit the cafe with my cat. Can I sit outside, what food options are available, and are there any allergy considerations I should know about?",
+  "final_answer": "[MOCK ANSWER] Confirmed (see sources: allergies.txt, faqs.txt, menu.txt, staff_policies.txt): dogs on leash may use the patio; indoor is animal-free; menu and allergen lists retrieved. NOT confirmed: whether cats are allowed - the docs have no rule for cats, please contact the cafe.",
+  "transport": "raw",
+  "llm": "mock",
+  "steps": [
+    {
+      "step": 1,
+      "llm_raw": "{\"thought\": \"try a tool\", \"action\": {\"tool\": \"search_docs\", \"arguments\": {\"q\": \"x\"}}}",
+      "thought": "try a tool",
+      "action": {
+        "tool": "search_docs",
+        "arguments": {
+          "q": "x"
+        }
+      },
+      "error": "UNKNOWN_TOOL: Unknown tool 'search_docs'. Available tools: ['get_document', 'list_topics', 'search_cafe_docs']."
+    },
+    {
+      "step": 2,
+      "llm_raw": "{\"thought\": \"try again\", \"action\": {\"tool\": \"search_cafe_docs\", \"arguments\": \"patio\"}}",
+      "thought": "try again",
+      "action": {
+        "tool": "search_cafe_docs",
+        "arguments": "patio"
+      },
+      "error": "BAD_ARGUMENTS: Bad arguments for search_cafe_docs: \"arguments\" must be a JSON object, got str."
+    },
+    {
+      "step": 3,
+      "llm_raw": "{\"thought\": \"read a document\", \"action\": {\"tool\": \"get_document\", \"arguments\": {\"topic\": \"nope\"}}}",
+      "thought": "read a document",
+      "action": {
+        "tool": "get_document",
+        "arguments": {
+          "topic": "nope"
+        }
+      },
+      "observation": "ValueError: Unknown topic 'nope'. Valid topics: ['accessibility', 'allergies', 'faqs', 'hours', 'menu', 'prices', 'staff_policies']",
+      "tool_error": true
+    },
+    {
+      "step": 4,
+      "llm_raw": "{\"thought\": \"[mock] step 1: gather evidence\", \"action\": {\"tool\": \"search_cafe_docs\", \"arguments\": {\"query\": \"outdoor patio seating with pets\", \"top_k\": 3}}}",
+      "thought": "[mock] step 1: gather evidence",
+      "action": {
+        "tool": "search_cafe_docs",
+        "arguments": {
+          "query": "outdoor patio seating with pets",
+          "top_k": 3
+        }
+      },
+      "observation": "{\n  \"query\": \"outdoor patio seating with pets\",\n  \"topic_filter\": null,\n  \"top_k\": 3,\n  \"results\": [\n    {\n      \"source\": \"allergies.txt\",\n      \"section\": \"Animals and Allergies\",\n      \"score\": 0.6918,\n      \"text\": \"Allergy Information - Animals and Allergies\\nDogs are allowed on the outdoor patio only. The indoor dining area is animal-free, with the exception of service animals. Guests with pet-dander allergies are advised to sit indoors. Animals on the patio may shed fur near patio tables.\"\n    },\n    {\n      \"source\": \"staff_policies.txt\",\n      \"section\": \"Animals on the Patio\",\n      \"score\": 0.6483,\n      \"text\": \"Staff Policies - Animals on the Patio\\nStaff confirm that dogs are leashed and well-behaved. Dogs must stay on the floor, not on chairs or tables. Staff do not feed or handle guests' animals. If an animal disturbs other guests, staff may ask the owner to leave the patio.\"\n    },\n    {\n      \"source\": \"staff_policies.txt\",\n      \"section\": \"Weather Procedure\",\n      \"score\": 0.5896,\n      \"text\": \"Staff Policies - Weather Procedure\\nDuring heavy rain or strong wind the patio is cleared and guests are invited indoors. Guests with dogs are offered takeaway because dogs are not allowed inside.\"\n    }\n  ]\n}",
+      "tool_error": false
+    },
+    {
+      "step": 5,
+      "llm_raw": "{\"thought\": \"[mock] step 2: gather evidence\", \"action\": {\"tool\": \"search_cafe_docs\", \"arguments\": {\"query\": \"food menu options vegan vegetarian gluten-free\", \"top_k\": 3}}}",
+      "thought": "[mock] step 2: gather evidence",
+      "action": {
+        "tool": "search_cafe_docs",
+        "arguments": {
+          "query": "food menu options vegan vegetarian gluten-free",
+          "top_k": 3
+        }
+      },
+      "observation": "{\n  \"query\": \"food menu options vegan vegetarian gluten-free\",\n  \"topic_filter\": null,\n  \"top_k\": 3,\n  \"results\": [\n    {\n      \"source\": \"menu.txt\",\n      \"section\": \"Dietary Options\",\n      \"score\": 0.7679,\n      \"text\": \"Menu - Dietary Options\\nVegan: Overnight Oats, Avocado Toast, Tomato Basil Soup, House Garden Salad and Vegan Oat Cookie.\\nVegetarian: all vegan items plus Halloumi and Veggie Wrap, Mushroom Quiche, Granola Yogurt Bowl and most pastries.\\nGluten-free: Tomato Basil Soup, House Garden Salad and Flourless Chocolate Cake. Gluten-free bread is not available.\\nPlant milks available: oat, soy and almond.\"\n    },\n    {\n      \"source\": \"menu.txt\",\n      \"section\": \"Pastries and Sweets\",\n      \"score\": 0.4737,\n      \"text\": \"Menu - Pastries and Sweets\\nButter Croissant, Almond Croissant, Blueberry Muffin, Lemon Drizzle Cake, Flourless Chocolate Cake and Vegan Oat Cookie.\"\n    },\n    {\n      \"source\": \"allergies.txt\",\n      \"section\": \"Milk Alternatives\",\n      \"score\": 0.4385,\n      \"text\": \"Allergy Information - Milk Alternatives\\nOat milk may contain traces of gluten. Soy milk contains soy. Almond milk contains tree nuts.\"\n    }\n  ]\n}",
+      "tool_error": false
+    },
+    {
+      "step": 6,
+      "llm_raw": "{\"thought\": \"[mock] step 3: gather evidence\", \"action\": {\"tool\": \"search_cafe_docs\", \"arguments\": {\"query\": \"allergy allergens cross-contact animals\", \"top_k\": 3}}}",
+      "thought": "[mock] step 3: gather evidence",
+      "action": {
+        "tool": "search_cafe_docs",
+        "arguments": {
+          "query": "allergy allergens cross-contact animals",
+          "top_k": 3
+        }
+      },
+      "observation": "{\n  \"query\": \"allergy allergens cross-contact animals\",\n  \"topic_filter\": null,\n  \"top_k\": 3,\n  \"results\": [\n    {\n      \"source\": \"allergies.txt\",\n      \"section\": \"General Statement\",\n      \"score\": 0.556,\n      \"text\": \"Allergy Information - General Statement\\nOur kitchen is not free of any major allergen. Milk, eggs, wheat (gluten), tree nuts, peanuts, soy and sesame are all handled in the same kitchen, so cross-contact is possible. We cannot guarantee that any item is completely allergen-free.\"\n    },\n    {\n      \"source\": \"allergies.txt\",\n      \"section\": \"Allergens by Item\",\n      \"score\": 0.5074,\n      \"text\": \"Allergy Information - Allergens by Item\\nKettle Breakfast Plate: eggs, wheat, milk. Overnight Oats: tree nuts (almond milk), possible gluten cross-contact from oats. Avocado Toast: wheat, sesame. Granola Yogurt Bowl: milk, tree nuts, wheat. Tomato Basil Soup: no major allergen in the recipe. Chicken Pesto Panini: wheat, milk, tree nuts (pesto). Halloumi and Veggie Wrap: milk, wheat, sesame. Mushroom Quiche: eggs, wheat, milk. House Garden Salad: no major allergen in the recipe; the dressing contains mustard.\\nAlmond Croissant: tree nuts, wheat, milk, eggs. Butter Croissant: wheat, milk. Blueberry Muffin: wheat, eggs, milk. Lemon Drizzle Cake: wheat, eggs, milk. Flourless Chocolate Cake: eggs, and may contain tree nuts. Vegan Oat Cookie: wheat, soy.\"\n    },\n    {\n      \"source\": \"allergies.txt\",\n      \"section\": \"If You Have an Allergy\",\n      \"score\": 0.4722,\n      \"text\": \"Allergy Information - If You Have an Allergy\\nTell the staff member taking your order before you order. Staff will check the allergen binder at the counter before confirming any item.\"\n    }\n  ]\n}",
+      "tool_error": false
+    },
+    {
+      "step": 7,
+      "llm_raw": "{\"thought\": \"[mock] step 4: gather evidence\", \"action\": {\"tool\": \"search_cafe_docs\", \"arguments\": {\"query\": \"can I bring a cat or other animals\", \"top_k\": 2, \"topic\": \"faqs\"}}}",
+      "thought": "[mock] step 4: gather evidence",
+      "action": {
+        "tool": "search_cafe_docs",
+        "arguments": {
+          "query": "can I bring a cat or other animals",
+          "top_k": 2,
+          "topic": "faqs"
+        }
+      },
+      "observation": "{\n  \"query\": \"can I bring a cat or other animals\",\n  \"topic_filter\": \"faqs\",\n  \"top_k\": 2,\n  \"results\": [\n    {\n      \"source\": \"faqs.txt\",\n      \"section\": \"Can I bring other pets, such as a cat?\",\n      \"score\": 0.8024,\n      \"text\": \"Frequently Asked Questions - Can I bring other pets, such as a cat?\\nOur written policy only covers dogs and service animals. We have no published rule for other animals such as cats, so please contact us before visiting.\"\n    },\n    {\n      \"source\": \"faqs.txt\",\n      \"section\": \"Can I bring my dog?\",\n      \"score\": 0.5876,\n      \"text\": \"Frequently Asked Questions - Can I bring my dog?\\nYes. Well-behaved dogs on a leash are welcome on the outdoor patio. Dogs are not allowed inside; service animals are always welcome. We provide water bowls on the patio.\"\n    }\n  ]\n}",
+      "tool_error": false
+    },
+    {
+      "step": 8,
+      "llm_raw": "{\"thought\": \"[mock] enough evidence\", \"final_answer\": \"[MOCK ANSWER] Confirmed (see sources: allergies.txt, faqs.txt, menu.txt, staff_policies.txt): dogs on leash may use the patio; indoor is animal-free; menu and allergen lists retrieved. NOT confirmed: whether cats are allowed - the docs have no rule for cats, please contact the cafe.\"}",
+      "thought": "[mock] enough evidence",
+      "final_answer": "[MOCK ANSWER] Confirmed (see sources: allergies.txt, faqs.txt, menu.txt, staff_policies.txt): dogs on leash may use the patio; indoor is animal-free; menu and allergen lists retrieved. NOT confirmed: whether cats are allowed - the docs have no rule for cats, please contact the cafe."
+    }
+  ]
+}
