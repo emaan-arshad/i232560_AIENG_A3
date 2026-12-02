@@ -7,7 +7,10 @@ print("\n### tools/list")
 tools = c.list_tools()
 print("tools:", [t["name"] for t in tools])
 print("\n### tools/call")
-text, err = c.call_tool("search_cafe_docs", {"query": "Can I bring my dog?", "top_k": 2})
+text, err = c.call_tool(
+    "search_cafe_docs",
+    {"query": "How much does a Kettle Brew cost when ordered for two people?", "top_k": 2},
+)
 print("\nisError =", err)
 print("\n### error handling: unknown tool -> JSON-RPC error; bad topic -> isError=true")
 try:

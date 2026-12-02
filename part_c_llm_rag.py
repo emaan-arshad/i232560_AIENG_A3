@@ -4,6 +4,7 @@ Usage: python part_c_llm_rag.py [--llm anthropic|openai|mock] [--transport raw|s
 import argparse
 import json
 from agent_core import DecisionError, parse_decision, render_tools, validate_args
+from evaluation_questions import PART_C_QUESTIONS
 from llm import make_llm
 from mcp_client import make_client
 
@@ -18,7 +19,8 @@ Any question about the cafe MUST use a tool."""
 ANSWER_STRICT = """[[MODE:answer]]
 You answer questions about The Wandering Kettle cafe using ONLY the TOOL RESULT provided.
 - Cite the source file and section for each fact, like [faqs.txt § Do you have Wi-Fi?].
-- If the tool result does not contain the answer (or has a LOW CONFIDENCE note), say clearly:
+- Check that a passage directly supports each requested fact; similarity alone is not evidence.
+- If no passage supports the answer (or there is a LOW CONFIDENCE note), say clearly:
   "I don't have that information in the cafe's documents." Do NOT guess or use outside knowledge.
 - Be concise."""
 
@@ -37,11 +39,15 @@ def answer(question, client, llm, tools, strict=True, verbose=True):
     if "final_answer" in d:
         return d["final_answer"]
     name, args = d["action"]["tool"], d["action"].get("arguments", {})
-    if name not in spec or (errs := validate_args(spec[name], args)):
-        return f"(invalid tool call: {name} {args} {errs if name in spec else ''})"
+    if name not in spec:
+        return f"(invalid tool call: unknown tool {name!r})"
+    if errs := validate_args(spec[name], args):
+        return f"(invalid arguments for {name}: {'; '.join(errs)})"
     if verbose:
         print(f"  [LLM decision]  call {name}({json.dumps(args)})")
     result, is_err = client.call_tool(name, args)                             # 2. APP -> MCP tool call
+    if is_err:
+        return f"(MCP tool error from {name}: {result})"
     if verbose:
         from agent_core import result_summary
         print(f"  [MCP result]    {result_summary(result)}")
@@ -49,14 +55,7 @@ def answer(question, client, llm, tools, strict=True, verbose=True):
     return llm.chat(ANSWER_STRICT if strict else ANSWER_LOOSE, [{"role": "user", "content": user}])
 
 
-QUESTIONS = [
-    "What vegan options do you have?",
-    "How much is a flat white and can I swap to oat milk?",
-    "What time do you open on Sunday?",
-    "Is the cafe wheelchair accessible?",
-    "Does the almond croissant contain nuts?",
-    "Do you offer catering for weddings?",          # NOT in the documents (item 15)
-]
+QUESTIONS = [case.question for case in PART_C_QUESTIONS]
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
@@ -66,8 +65,10 @@ if __name__ == "__main__":
     ap.add_argument("--no-guard", action="store_true", help="loose prompt (to show fabrication risk)")
     a = ap.parse_args()
     client, llm = make_client(a.transport), make_llm(a.llm)
-    tools = client.list_tools()
-    for q in ([a.ask] if a.ask else QUESTIONS):
-        print(f"\n=== USER: {q}")
-        print("  [ANSWER]", answer(q, client, llm, tools, strict=not a.no_guard))
-    client.close()
+    try:
+        tools = client.list_tools()
+        for q in ([a.ask] if a.ask else QUESTIONS):
+            print(f"\n=== USER: {q}")
+            print("  [ANSWER]", answer(q, client, llm, tools, strict=not a.no_guard))
+    finally:
+        client.close()

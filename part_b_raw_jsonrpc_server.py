@@ -3,6 +3,7 @@ One JSON message per line on stdin/stdout. Logs go to stderr (stdout is the prot
 import json
 import sys
 import tools
+from tool_contracts import validate_arguments
 
 PROTOCOL_VERSION = "2024-11-05"
 
@@ -20,10 +21,24 @@ def err(id_, code, message):
 
 
 def handle(msg: dict):
-    method, id_, params = msg.get("method"), msg.get("id"), msg.get("params") or {}
-    if id_ is None:                       # notification: no response allowed
+    if not isinstance(msg, dict):
+        return err(None, -32600, "Invalid Request")
+    method = msg.get("method")
+    has_id = "id" in msg
+    id_ = msg.get("id")
+    if msg.get("jsonrpc") != "2.0" or not isinstance(method, str):
+        return err(id_ if has_id else None, -32600, "Invalid Request")
+    if has_id and (
+        isinstance(id_, bool)
+        or (id_ is not None and not isinstance(id_, (str, int, float)))
+    ):
+        return err(None, -32600, "Invalid Request")
+    if not has_id:                        # notification: no response allowed
         log("notification:", method)
         return None
+    params = msg.get("params", {})
+    if not isinstance(params, dict):
+        return err(id_, -32602, "Invalid params: params must be an object")
     if method == "initialize":            # handshake step 1: negotiate version + capabilities
         return ok(id_, {"protocolVersion": PROTOCOL_VERSION,
                         "capabilities": {"tools": {"listChanged": False}},
@@ -33,9 +48,15 @@ def handle(msg: dict):
     if method == "tools/list":            # discovery: what can I call, and with which arguments?
         return ok(id_, {"tools": tools.TOOL_SPECS})
     if method == "tools/call":            # invocation: run one tool
-        name, args = params.get("name"), params.get("arguments") or {}
+        name, args = params.get("name"), params.get("arguments", {})
+        if not isinstance(name, str):
+            return err(id_, -32602, "Invalid params: tool name must be a string")
         if name not in tools.DISPATCH:
             return err(id_, -32602, f"Unknown tool: {name}")        # protocol-level error
+        spec = next(spec for spec in tools.TOOL_SPECS if spec["name"] == name)
+        if validation_errors := validate_arguments(spec, args):
+            message = "; ".join(validation_errors)
+            return ok(id_, {"content": [{"type": "text", "text": message}], "isError": True})
         try:
             text = tools.DISPATCH[name](**args)
             return ok(id_, {"content": [{"type": "text", "text": text}], "isError": False})

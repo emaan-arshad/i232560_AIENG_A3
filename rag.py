@@ -13,12 +13,21 @@ from pathlib import Path
 ROOT = Path(__file__).parent
 DOCS_DIR = ROOT / "cafe_docs"
 DB_DIR = ROOT / ".chroma"
+EXPECTED_DOCUMENTS = {
+    "accessibility.txt", "allergies.txt", "faqs.txt", "hours.txt",
+    "menu.txt", "prices.txt", "staff_policies.txt",
+}
 
 
 # ---------- 1. LOAD ----------
 def load_documents() -> list[dict]:
+    paths = sorted(DOCS_DIR.glob("*.txt"))
+    actual = {path.name for path in paths}
+    if actual != EXPECTED_DOCUMENTS:
+        missing, extra = sorted(EXPECTED_DOCUMENTS - actual), sorted(actual - EXPECTED_DOCUMENTS)
+        raise RuntimeError(f"Unexpected cafe document set; missing={missing}, extra={extra}")
     docs = []
-    for p in sorted(DOCS_DIR.glob("*.txt")):
+    for p in paths:
         text = p.read_text(encoding="utf-8")
         title = next((l[2:].strip() for l in text.splitlines() if l.startswith("# ")), p.stem)
         docs.append({"source": p.name, "topic": p.stem, "title": title, "text": text})
@@ -60,7 +69,11 @@ def section_chunks(doc: dict) -> list[dict]:
 
 
 def build_chunks(mode: str) -> list[dict]:
-    fn = section_chunks if mode == "chunked" else whole_document_chunks
+    chunkers = {"chunked": section_chunks, "whole": whole_document_chunks}
+    try:
+        fn = chunkers[mode]
+    except KeyError as exc:
+        raise ValueError(f"Unknown chunking mode {mode!r}; choose from {sorted(chunkers)}") from exc
     return [c for d in load_documents() for c in fn(d)]
 
 
@@ -75,7 +88,7 @@ class ChromaStore:
         self.client = chromadb.PersistentClient(path=str(DB_DIR))
         try:
             self.client.delete_collection(collection)
-        except Exception:
+        except chromadb.errors.NotFoundError:
             pass
         self.col = self.client.create_collection(collection, metadata={"hnsw:space": "cosine"})
         # chroma embeds `documents` with its default embedding function at add() time
@@ -84,8 +97,17 @@ class ChromaStore:
                      metadatas=[c["meta"] for c in chunks])
 
     def search(self, query, top_k=3, topic=None):
-        res = self.col.query(query_texts=[query], n_results=min(top_k, self.col.count()),
-                             where={"topic": topic} if topic else None)
+        if not isinstance(query, str) or not query.strip():
+            raise ValueError("query must be a non-empty string")
+        if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k < 1:
+            raise ValueError("top_k must be a positive integer")
+        count = self.col.count()
+        if count == 0:
+            return []
+        params = {"query_texts": [query], "n_results": min(top_k, count)}
+        if topic:
+            params["where"] = {"topic": topic}
+        res = self.col.query(**params)
         return [{"text": d, **m, "score": round(1 - dist, 4)}
                 for d, m, dist in zip(res["documents"][0], res["metadatas"][0], res["distances"][0])]
 
@@ -101,6 +123,10 @@ class TfidfStore:
         self.matrix = self.vec.fit_transform([c["text"] for c in chunks])
 
     def search(self, query, top_k=3, topic=None):
+        if not isinstance(query, str) or not query.strip():
+            raise ValueError("query must be a non-empty string")
+        if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k < 1:
+            raise ValueError("top_k must be a positive integer")
         from sklearn.metrics.pairwise import linear_kernel
         scores = linear_kernel(self.vec.transform([query]), self.matrix).ravel()
         order = scores.argsort()[::-1]
@@ -127,6 +153,8 @@ def get_store(mode: str = "chunked", backend: str | None = None):
         except ImportError:
             print("[rag] chromadb not installed -> using TF-IDF fallback", file=sys.stderr)
             backend = "tfidf"
+    if backend not in ("chroma", "tfidf"):
+        raise ValueError(f"Unknown RAG backend {backend!r}; choose from 'chroma' or 'tfidf'")
     key = (mode, backend)
     if key not in _cache:
         chunks = build_chunks(mode)
@@ -138,5 +166,7 @@ def get_store(mode: str = "chunked", backend: str | None = None):
 def keyword_search(query: str, mode: str = "chunked") -> list[dict]:
     """Exact keyword baseline: chunks that contain EVERY word of the query (case-insensitive)."""
     words = [w.lower() for w in query.split()]
+    if not words:
+        raise ValueError("query must contain at least one word")
     return [{**c["meta"], "text": c["text"]} for c in build_chunks(mode)
             if all(w in c["text"].lower() for w in words)]

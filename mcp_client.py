@@ -102,7 +102,11 @@ class SdkStdioClient:
             async with stdio_client(params) as (r, w):
                 async with ClientSession(r, w) as session:
                     init = await session.initialize()
-                    self.server_info = {"serverInfo": init.serverInfo.model_dump()}
+                    self.server_info = {
+                        "protocolVersion": init.protocolVersion,
+                        "capabilities": init.capabilities.model_dump(),
+                        "serverInfo": init.serverInfo.model_dump(),
+                    }
                     self.session = session
                     self._ready.set()
                     await self._stop.wait()

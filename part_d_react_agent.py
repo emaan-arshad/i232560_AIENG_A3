@@ -12,14 +12,14 @@ import os
 import time
 from pathlib import Path
 from agent_core import DecisionError, parse_decision, render_tools, result_summary, validate_args
+from evaluation_questions import REACT_CHALLENGE
 from llm import make_llm
 from mcp_client import make_client
 
 MAX_STEPS = int(os.getenv("MAX_STEPS", "8"))
 OBS_LIMIT = 4000     # characters of a tool result kept in history (context-growth control)
 
-CHALLENGE = ("I'm planning to visit the cafe with my cat. Can I sit outside, what food options are "
-             "available, and are there any allergy considerations I should know about?")
+CHALLENGE = REACT_CHALLENGE
 
 SYSTEM = """[[MODE:react]]
 You are the knowledge assistant for The Wandering Kettle cafe. You work in a loop: think, optionally call
@@ -38,12 +38,14 @@ RULES
 3. Do not repeat a tool call you already made. Refine the query or pick another tool if results are weak.
 4. If a tool returns an error, read it and correct your call. A LOW CONFIDENCE note means the info is probably absent.
 5. The final_answer must have three parts:
-   Confirmed - facts with sources like [faqs.txt § Can I bring my dog?]
+   Confirmed - facts with sources like [hours.txt § Regular Hours]
    Not confirmed - things the documents do not say (do NOT guess; suggest contacting the cafe)
    Tips - practical next steps based only on confirmed facts."""
 
 
 def run_agent(question, client, llm, max_steps=MAX_STEPS, verbose=True):
+    if isinstance(max_steps, bool) or not isinstance(max_steps, int) or max_steps < 1:
+        raise ValueError("max_steps must be a positive integer")
     tools = client.list_tools()                                   # discovery via MCP tools/list
     spec = {t["name"]: t for t in tools}
     system = SYSTEM.replace("{tools}", render_tools(tools))
@@ -78,6 +80,13 @@ def run_agent(question, client, llm, max_steps=MAX_STEPS, verbose=True):
                 feedback(rec, "You have not used any tool yet. Retrieve evidence before answering.", "NO_EVIDENCE")
                 continue
             rec["final_answer"] = d["final_answer"]
+            if not _has_required_sections(d["final_answer"]):
+                feedback(
+                    rec,
+                    "Format the final answer with Confirmed, Not confirmed, and Tips sections.",
+                    "FINAL_FORMAT",
+                )
+                continue
             log("  DECISION: FINAL ANSWER")
             return d["final_answer"], trace
 
@@ -108,8 +117,11 @@ def run_agent(question, client, llm, max_steps=MAX_STEPS, verbose=True):
                          f"Observation (tool={name}, step={step}, error={is_err}):\n{shown}"})
 
     sources = sorted({s for r in trace for s in _sources(r.get("observation", ""))})
-    msg = (f"I could not finish within {max_steps} steps, so I am stopping rather than guessing. "
-           f"Sources retrieved so far: {', '.join(sources) or 'none'}. Please ask the cafe directly or rephrase.")
+    msg = (
+        f"Confirmed - Retrieved sources: {', '.join(sources) or 'none'}.\n"
+        f"Not confirmed - I could not resolve every part within {max_steps} steps.\n"
+        "Tips - Contact the cafe directly or rephrase the unanswered parts."
+    )
     return msg, trace
 
 
@@ -118,6 +130,17 @@ def _sources(obs):
         return [r["source"] for r in json.loads(obs).get("results", [])]
     except Exception:
         return []
+
+
+def _has_required_sections(answer):
+    headings = {
+        line.strip().lstrip("#*- ").lower()
+        for line in answer.splitlines()
+    }
+    return all(
+        any(line.startswith(label) for line in headings)
+        for label in ("confirmed", "not confirmed", "tips")
+    )
 
 
 def save_trace(question, answer, trace, transport, llm_name):
@@ -149,9 +172,15 @@ if __name__ == "__main__":
     ap.add_argument("--ask", default=CHALLENGE)
     ap.add_argument("--max-steps", type=int, default=MAX_STEPS)
     a = ap.parse_args()
+    if a.max_steps < 1:
+        ap.error("--max-steps must be a positive integer")
     client, llm = make_client(a.transport), make_llm(a.llm)
-    print(f"USER: {a.ask}")
-    final, trace = run_agent(a.ask, client, llm, a.max_steps)
-    print("\n" + "=" * 60 + "\nFINAL ANSWER\n" + "=" * 60 + f"\n{final}\n")
-    print("trace saved to", save_trace(a.ask, final, trace, a.transport, a.llm or os.getenv("LLM", "anthropic")))
-    client.close()
+    try:
+        print(f"USER: {a.ask}")
+        final, trace = run_agent(a.ask, client, llm, a.max_steps)
+        print("\n" + "=" * 60 + "\nFINAL ANSWER\n" + "=" * 60 + f"\n{final}\n")
+        print("trace saved to", save_trace(
+            a.ask, final, trace, a.transport, a.llm or os.getenv("LLM", "anthropic")
+        ))
+    finally:
+        client.close()

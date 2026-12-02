@@ -3,8 +3,8 @@ We use a plain-text JSON protocol for tool decisions (see agent_core.py), so any
 and the loop stays fully visible (no framework, no hidden tool-calling machinery).
 
   anthropic : needs ANTHROPIC_API_KEY (model via ANTHROPIC_MODEL, default claude-sonnet-4-6)
-  openai    : needs OPENAI_API_KEY (model via OPENAI_MODEL). Also works with any OpenAI-compatible
-              endpoint (Groq, Ollama, Gemini...) by setting OPENAI_BASE_URL.
+  openai    : supports OPENROUTER_API_KEY or OPENAI_API_KEY (model via OPENAI_MODEL).
+              Other OpenAI-compatible endpoints can use OPENAI_BASE_URL.
   mock      : scripted offline stand-in, ONLY for testing the plumbing (not a real LLM!)
 """
 from __future__ import annotations
@@ -27,9 +27,27 @@ class AnthropicLLM:
 class OpenAILLM:
     def __init__(self):
         from openai import OpenAI
-        self.client = OpenAI()
+
+        openrouter_api_key = os.getenv("OPENROUTER_API_KEY")
+        api_key = openrouter_api_key or os.getenv("OPENAI_API_KEY")
+        if not api_key:
+            raise RuntimeError("Set OPENROUTER_API_KEY or OPENAI_API_KEY to use the OpenAI-compatible provider")
+
+        model_setting = os.getenv("OPENAI_MODEL")
+        if openrouter_api_key and not model_setting:
+            raise RuntimeError("Set OPENAI_MODEL to an OpenRouter model identifier")
+        model_setting = model_setting or "gpt-4o-mini"
+        self.models = [model.strip() for model in model_setting.split(",") if model.strip()]
+        if not self.models:
+            raise ValueError("OPENAI_MODEL must contain at least one model name")
+
+        base_url = (
+            "https://openrouter.ai/api/v1"
+            if openrouter_api_key
+            else os.getenv("OPENAI_BASE_URL")
+        )
+        self.client = OpenAI(api_key=api_key, base_url=base_url)
         # OPENAI_MODEL may be a comma-separated list; we rotate to the next one on rate limits
-        self.models = [m.strip() for m in os.getenv("OPENAI_MODEL", "gpt-4o-mini").split(",")]
         self.model = self.models[0]
 
     def chat(self, system, messages, max_tokens=1200):
@@ -80,20 +98,26 @@ class MockLLM:
             return json.dumps({"thought": "try again", "action": {"tool": "search_cafe_docs", "arguments": "patio"}})
         if chaos and n == 2:      # valid call that fails inside the tool (isError=true)
             return json.dumps({"thought": "read a document", "action": {"tool": "get_document", "arguments": {"topic": "nope"}}})
-        plan = [("search_cafe_docs", {"query": "outdoor patio seating with pets", "top_k": 3}),
-                ("search_cafe_docs", {"query": "food menu options vegan vegetarian gluten-free", "top_k": 3}),
-                ("search_cafe_docs", {"query": "allergy allergens cross-contact animals", "top_k": 3}),
-                ("search_cafe_docs", {"query": "can I bring a cat or other animals", "top_k": 2, "topic": "faqs"})]
+        plan = [
+            ("search_cafe_docs", {"query": "Sunday opening hours", "top_k": 2, "topic": "hours"}),
+            ("search_cafe_docs", {"query": "food and drinks available for toddlers", "top_k": 2, "topic": "menu"}),
+            ("search_cafe_docs", {"query": "wheelchair accessible patio tables", "top_k": 2, "topic": "accessibility"}),
+            ("search_cafe_docs", {"query": "private room reservations", "top_k": 2, "topic": "faqs"}),
+        ]
         k = n - (3 if chaos else 0)
         if k < len(plan):
             tool, args = plan[k]
             return json.dumps({"thought": f"[mock] step {k + 1}: gather evidence", "action": {"tool": tool, "arguments": args}})
         obs = [m["content"] for m in messages if m["role"] == "user" and m["content"].startswith("Observation")]
         srcs = sorted(set(re.findall(r'"source": "([\w.]+)"', "\n".join(obs))))
-        return json.dumps({"thought": "[mock] enough evidence", "final_answer":
-            "[MOCK ANSWER] Confirmed (see sources: " + ", ".join(srcs) + "): dogs on leash may use the patio; indoor is "
-            "animal-free; menu and allergen lists retrieved. NOT confirmed: whether cats are allowed - the docs have "
-            "no rule for cats, please contact the cafe."})
+        return json.dumps({
+            "thought": "[mock] tool calls are complete; this stand-in does not compose factual answers",
+            "final_answer": (
+                "Confirmed - Tool observations were collected from: " + ", ".join(srcs) + ".\n"
+                "Not confirmed - This deterministic mock cannot assess whether each requested fact is supported.\n"
+                "Tips - Run with a configured LLM to produce a grounded answer."
+            ),
+        })
 
 
 def make_llm(kind=None):

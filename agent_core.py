@@ -1,8 +1,7 @@
 """Shared helpers for Parts C and D: decision parsing + argument validation + prompt pieces."""
 from __future__ import annotations
 import json
-
-TYPE_MAP = {"string": str, "integer": int, "number": (int, float), "boolean": bool, "object": dict, "array": list}
+from tool_contracts import validate_arguments as validate_args
 
 
 class DecisionError(Exception):
@@ -31,24 +30,6 @@ def parse_decision(raw: str) -> dict:
     elif not isinstance(obj["final_answer"], str) or not obj["final_answer"].strip():
         raise DecisionError('"final_answer" must be a non-empty string')
     return obj
-
-
-def validate_args(spec: dict, args) -> list[str]:
-    """Minimal JSON-Schema check (required keys, unknown keys, primitive types)."""
-    if not isinstance(args, dict):
-        return [f'"arguments" must be a JSON object, got {type(args).__name__}']
-    schema, props, errs = spec.get("inputSchema", {}), spec.get("inputSchema", {}).get("properties", {}), []
-    for k in schema.get("required", []):
-        if k not in args:
-            errs.append(f"missing required argument '{k}'")
-    for k, v in args.items():
-        if k not in props:
-            errs.append(f"unknown argument '{k}' (allowed: {sorted(props)})")
-            continue
-        want = TYPE_MAP.get(props[k].get("type"))
-        if want and (not isinstance(v, want) or (props[k]["type"] in ("integer", "number") and isinstance(v, bool))):
-            errs.append(f"argument '{k}' should be {props[k]['type']}, got {type(v).__name__}")
-    return errs
 
 
 def render_tools(tools: list[dict]) -> str:

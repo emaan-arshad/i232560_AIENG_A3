@@ -3,3 +3,46 @@
 __pycache__/
 *.pyc
 .env
+
+# Python virtual environments
+.venv/
+venv/
+env/
+
+# Environment variables and API keys
+.env
+.env.*
+!.env.example
+*secret*
+*credentials*
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# ChromaDB
+.chroma/
+chroma_db/
+
+# Datasets and medical images
+data/
+datasets/
+*.dcm
+*.dicom
+
+# Model weights and checkpoints
+*.pth
+*.pt
+*.ckpt
+*.safetensors
+
+# Logs and temporary files
+*.log
+*.tmp
+*.temp
+
+# IDE and operating system files
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
